@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="診断士">
+<meta name="theme-color" content="#0F1117">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<title>診断士 進捗シート</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:#0F1117;color:#E2E8F0;font-family:'Noto Sans JP','Hiragino Sans',sans-serif;max-width:480px;margin:0 auto;padding-bottom:90px;min-height:100vh;overflow-x:hidden}
+button{font-family:inherit}
+
+.hd{background:#151929;border-bottom:1px solid #252D45;padding:14px 14px 0;position:sticky;top:0;z-index:50}
+.hd-sub{font-size:9px;color:#60A5FA;letter-spacing:3px;margin-bottom:1px}
+.hd-title{font-size:17px;font-weight:800;margin-bottom:8px}
+.tabs{display:flex}
+.tab{flex:1;padding:9px 0;background:none;border:none;color:#7A8BA8;font-size:12px;cursor:pointer;border-bottom:2px solid transparent}
+.tab.on{color:#60A5FA;border-bottom:2px solid #60A5FA;font-weight:700}
+.page{padding:14px;display:none}
+.page.on{display:block}
+.alert{border-radius:9px;padding:7px 12px;margin-bottom:7px;display:none;align-items:center;gap:8px;font-size:11px}
+.legend{display:flex;gap:8px;margin-bottom:7px;flex-wrap:wrap}
+.leg{display:flex;align-items:center;gap:4px;font-size:10px;color:#7A8BA8}
+.leg-dot{width:10px;height:10px;border-radius:3px;flex-shrink:0}
+
+/* 今日タブ */
+.rev-banner{border-radius:11px;padding:10px 13px;margin-bottom:11px;cursor:pointer}
+.wcard{background:#0D1B2E;border:1px solid #1E3A5F;border-radius:13px;padding:13px;margin-bottom:11px}
+.badge{font-size:10px;padding:3px 8px;border-radius:20px;font-weight:700}
+.vs-box{background:#151929;border-radius:12px;padding:13px;margin-bottom:11px;border:1px solid #252D45}
+.bar-bg{height:5px;background:#1A2038;border-radius:3px;overflow:hidden}
+.bar-fill{height:100%;border-radius:3px;transition:width .4s}
+
+/* タイルブロック */
+.tblock{background:#151929;border-radius:12px;padding:13px;margin-bottom:11px}
+.unit-row{margin-bottom:9px}
+.unit-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.uname{font-size:11px;font-weight:700}
+.ucnt{font-size:10px;color:#7A8BA8}
+.tiles{display:flex;flex-wrap:wrap;gap:4px}
+.tile{width:36px;height:36px;border-radius:6px;border:none;cursor:pointer;font-size:8px;font-weight:700;line-height:1.2;text-align:center;padding:2px;transition:transform .1s}
+.tile:active{transform:scale(.9)}
+
+/* マップタブ */
+.sblock{margin-bottom:10px;border-radius:13px;overflow:hidden}
+.shd{padding:11px 13px;cursor:pointer;display:flex;align-items:center;gap:11px;user-select:none;background:#151929}
+.sbar{width:4px;border-radius:2px;flex-shrink:0;align-self:stretch}
+.shd-inner{flex:1}
+.shd-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:3px}
+.sbody{background:#0F1117;padding:10px 13px;display:none}
+.sbody.open{display:block}
+
+/* 志タブ */
+.why-hero{background:linear-gradient(135deg,#0D1B2A,#1A1035);border-radius:16px;padding:20px;margin-bottom:12px;border:1px solid #2A1F4A;text-align:center}
+.why-card{background:#151929;border-radius:12px;padding:13px;margin-bottom:8px}
+.why-card-hd{display:flex;align-items:center;gap:9px;margin-bottom:6px}
+.why-add{width:100%;padding:12px;background:#1A1035;border:2px dashed #A78BFA55;border-radius:12px;color:#A78BFA;font-size:13px;font-weight:700;cursor:pointer;margin-bottom:12px;display:flex;align-items:center;justify-content:center;gap:8px}
+.why-foot{background:#151929;border-radius:12px;padding:14px;border:1px solid #252D45;text-align:center;font-size:13px;font-weight:700;line-height:1.9;margin-top:4px}
+
+/* モーダル */
+.overlay{position:fixed;inset:0;background:#000B;z-index:200;display:none;align-items:center;justify-content:center}
+.overlay.show{display:flex}
+.modal{background:#151929;border-radius:15px;padding:20px 17px;width:300px;border:1px solid #1A2038;text-align:center;max-height:90vh;overflow-y:auto}
+.modal input,.modal textarea{width:100%;padding:10px;background:#0F1117;border:1px solid #1A2038;border-radius:9px;color:#E2E8F0;font-size:14px;outline:none;font-family:inherit;box-sizing:border-box}
+.modal textarea{resize:none}
+.modal-btns{display:flex;gap:8px;margin-top:0}
+.btn-ok{flex:1;padding:10px;border:none;border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;background:#60A5FA;color:#08090F;font-family:inherit}
+.btn-cancel{flex:1;padding:10px;border:none;border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;background:#1A2038;color:#7A8BA8;font-family:inherit}
+.btn-del{width:100%;margin-top:8px;padding:8px;background:#F871711A;color:#F87171;border:1px solid #F8717133;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;display:none}
+
+/* 褒め */
+.praise{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:linear-gradient(135deg,#1E3A5F,#1A1035);border:1px solid #60A5FA55;color:#E2E8F0;padding:12px 20px;border-radius:14px;font-size:13px;font-weight:700;z-index:100;white-space:nowrap;box-shadow:0 4px 24px #60A5FA33;display:none;animation:fi .2s ease}
+@keyframes fi{from{opacity:0;transform:translateX(-50%) translateY(8px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
+
+/* 志カラーピッカー */
+.color-picker{display:flex;gap:4px;flex-wrap:wrap}
+.cp-btn{width:26px;height:26px;border-radius:6px;cursor:pointer;transition:transform .1s;border:2px solid transparent}
+.cp-btn.sel{border:3px solid #fff;transform:scale(1.15)}
+</style>
+</head>
+<body>
+
+<div class="hd">
+  <div class="hd-sub">中小企業診断士 1次試験 学習計画</div>
+  <div class="hd-title">コマ割進捗シート</div>
+  <div class="alert" id="applyAlert"></div>
+  <div class="legend">
+    <div class="leg"><div class="leg-dot" style="background:#34D399"></div>完了（計画内）</div>
+    <div class="leg"><div class="leg-dot" style="background:#F87171"></div>遅れ</div>
+    <div class="leg"><div class="leg-dot" style="background:#FBBF24"></div>完了（遅れて）</div>
+    <div class="leg"><div class="leg-dot" style="background:#1C2130;border:1px solid #252D45"></div>未着手</div>
+  </div>
+  <div class="tabs">
+    <button class="tab on" onclick="sw('today')">今日</button>
+    <button class="tab" onclick="sw('map')">全体マップ</button>
+    <button class="tab" onclick="sw('why')">志</button>
+  </div>
+</div>
+
+<div class="page on" id="p-today"></div>
+<div class="page" id="p-map"></div>
+<div class="page" id="p-why"></div>
+
+<!-- コマ記録モーダル -->
+<div class="overlay" id="stamp-overlay">
+  <div class="modal">
+    <div style="font-size:13px;font-weight:700;margin-bottom:3px" id="stamp-title"></div>
+    <div style="font-size:11px;color:#7A8BA8;margin-bottom:11px" id="stamp-sub"></div>
+    <input type="date" id="stamp-date" style="margin-bottom:11px">
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeStampModal()">キャンセル</button>
+      <button class="btn-ok" onclick="confirmStamp()">記録する</button>
+    </div>
+    <button class="btn-del" id="stamp-del" onclick="removeStamp()">この記録を削除する</button>
+  </div>
+</div>
+
+<!-- 振り返りモーダル -->
+<div class="overlay" id="rev-overlay">
+  <div class="modal">
+    <div style="font-size:13px;font-weight:700;margin-bottom:11px">📋 週次振り返り</div>
+    <div style="display:flex;gap:7px;margin-bottom:11px">
+      <button id="rev-ok" onclick="setRevSt('ok')" style="flex:1;padding:9px;border-radius:9px;border:2px solid #34D39933;background:#34D39911;color:#34D399;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;opacity:.4">✅ 順調</button>
+      <button id="rev-behind" onclick="setRevSt('behind')" style="flex:1;padding:9px;border-radius:9px;border:2px solid #FBBF2433;background:#FBBF2411;color:#FBBF24;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;opacity:.4">⚠️ 遅れ</button>
+      <button id="rev-skip" onclick="setRevSt('skip')" style="flex:1;padding:9px;border-radius:9px;border:2px solid #F8717133;background:#F8717111;color:#F87171;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;opacity:.4">😓 未実施</button>
+    </div>
+    <textarea id="rev-memo" placeholder="メモ（任意）" style="height:65px;margin-bottom:11px"></textarea>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeRevModal()">キャンセル</button>
+      <button class="btn-ok" onclick="confirmRev()">記録する</button>
+    </div>
+  </div>
+</div>
+
+<!-- 志編集モーダル -->
+<div class="overlay" id="why-overlay">
+  <div class="modal" style="width:310px;text-align:left">
+    <div style="font-size:13px;font-weight:700;margin-bottom:11px;text-align:center" id="why-modal-ttl">志を追加</div>
+    <div style="display:flex;gap:8px;margin-bottom:10px;align-items:flex-start">
+      <div>
+        <div style="font-size:10px;color:#7A8BA8;margin-bottom:3px">アイコン</div>
+        <input type="text" id="why-icon" maxlength="2" style="width:48px;font-size:19px;text-align:center;padding:7px">
+      </div>
+      <div style="flex:1">
+        <div style="font-size:10px;color:#7A8BA8;margin-bottom:3px">カラー</div>
+        <div class="color-picker" id="why-colors"></div>
+      </div>
+    </div>
+    <div style="font-size:10px;color:#7A8BA8;margin-bottom:3px">タイトル</div>
+    <input type="text" id="why-title" placeholder="例：独立後の収入向上" style="margin-bottom:9px">
+    <div style="font-size:10px;color:#7A8BA8;margin-bottom:3px">内容</div>
+    <textarea id="why-body" placeholder="なぜそれが大切か書いておこう" style="height:70px;margin-bottom:11px"></textarea>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeWhyModal()">キャンセル</button>
+      <button class="btn-ok" onclick="saveWhyCard()">保存する</button>
+    </div>
+    <button class="btn-del" id="why-del" onclick="deleteWhyCard()">この志を削除する</button>
+  </div>
+</div>
+
+<div class="praise" id="praise"></div>
+
+<script>
+// ============================================================
+// データ
+// ============================================================
+const S=[
+  {id:"s1",name:"財務・会計",color:"#38BDF8",period:"4/20〜5/3",speed:"1.5〜2倍速（既習）",units:[
+    {id:"2-1",name:"財務諸表",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"2-2",name:"簿記の基礎知識",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"2-3",name:"税務・結合会計",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"2-4",name:"CF計算書",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"2-5",name:"原価計算",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"2-6",name:"経営分析",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"2-7",name:"投資評価",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"2-8",name:"資本市場",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"2-9",name:"資本コスト",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"2-10",name:"企業価値・株価評価",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"2-11",name:"デリバティブ",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+  ]},
+  {id:"s2",name:"経済学・経済政策",color:"#FB923C",period:"5/11〜5/24",speed:"1.5倍速（既習）",units:[
+    {id:"5-1",name:"消費者行動と需要曲線",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"5-2",name:"企業行動と供給曲線",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"5-3",name:"市場均衡",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"5-4",name:"不完全競争と市場の失敗",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"5-5",name:"経済指標と財市場の分析",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"5-6",name:"貨幣市場とIS-LM分析",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"5-7",name:"労働市場と主要理論",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+  ]},
+  {id:"s3",name:"経営法務",color:"#C084FC",period:"5/25〜6/7",speed:"等速（宅建知識活用）",units:[
+    {id:"6-1",name:"特許権と実用新案権",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"6-2",name:"意匠権と商標権",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"6-3",name:"著作権と不正競争防止法",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"6-4",name:"株式会社の機関設計",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"6-5",name:"株式会社の設立と資金調達",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"6-6",name:"事業再編と持分会社",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"6-7",name:"契約とその他の法律知識",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+  ]},
+  {id:"s4",name:"企業経営理論",color:"#F472B6",period:"6/15〜6/28",speed:"等速（最重要科目）",units:[
+    {id:"1-1",name:"経営と戦略の全体像",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"1-2",name:"企業戦略",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"1-3",name:"事業戦略",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"1-4",name:"現代の戦略",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"1-5",name:"組織の構造",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"1-6",name:"組織と人材",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"1-7",name:"人的資源管理",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"1-8",name:"労働関連法規",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"1-9",name:"マーケティング概要とプロセス",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"1-10",name:"製品戦略",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"1-11",name:"価格・チャネル戦略",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"1-12",name:"プロモーション・応用マーケティング",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+  ]},
+  {id:"s5",name:"運営管理",color:"#34D399",period:"6/29〜7/5",speed:"等速",units:[
+    {id:"3-1",name:"生産管理と生産方式",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"3-2",name:"工場計画と開発設計",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"3-3",name:"生産計画と生産統制",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"3-4",name:"資材・在庫管理",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"3-5",name:"IE",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"3-6",name:"生産のオペレーション",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"3-7",name:"店舗立地と店舗設計",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"3-8",name:"マーチャンダイジング",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"3-9",name:"物流と流通情報システム",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+  ]},
+  {id:"s6",name:"経営情報システム",color:"#FBBF24",period:"7/6〜7/12",speed:"等速",units:[
+    {id:"4-1",name:"コンピュータの基礎",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"4-2",name:"ファイルとデータベース",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"4-3",name:"システム構成とネットワーク",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"4-4",name:"インターネットとセキュリティ",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"4-5",name:"経営と情報システム",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"4-6",name:"情報システムの開発",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"4-7",name:"プログラム言語とWebアプリ",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+    {id:"4-8",name:"近年のITトレンド",fr:["講義","問題集A","フォロー","問題集B","過去問","復習"]},
+  ]},
+  {id:"s7",name:"中小企業経営・政策",color:"#F87171",period:"7/6〜7/19",speed:"等速（直前集中）",units:[
+    {id:"7-1",name:"中小企業の動向",fr:["講義","問題集A","問題集B","過去問","復習"]},
+    {id:"7-2",name:"経営力と成長戦略",fr:["講義","問題集A","問題集B","復習"]},
+    {id:"7-3",name:"小規模事業者の発展",fr:["講義","問題集A","問題集B","復習"]},
+    {id:"7-4",name:"政策の基本と金融サポート",fr:["講義","問題集A","問題集B","過去問","復習"]},
+    {id:"7-5",name:"経営基盤の強化",fr:["講義","問題集A","問題集B","過去問","復習"]},
+    {id:"7-6",name:"経営安定化",fr:["講義","問題集A","問題集B","過去問","復習"]},
+    {id:"7-7",name:"経営革新と創業支援",fr:["講義","問題集A","問題集B","過去問","復習"]},
+  ]},
+];
+
+const WEEKS=[
+  {deadline:"2026-04-26",label:"4/26（日）まで",goal:"2-1〜2-3 完了",targetH:15,speed:"1.5〜2倍速",holiday:0},
+  {deadline:"2026-05-03",label:"5/3（日）まで",goal:"2-4〜2-11 完了",targetH:12,speed:"1.5〜2倍速",holiday:1},
+  {deadline:"2026-05-10",label:"5/10（日）まで",goal:"財務・会計 弱点補強",targetH:6,speed:"問題演習のみ",holiday:4},
+  {deadline:"2026-05-17",label:"5/17（日）まで",goal:"5-1〜5-4 完了",targetH:18,speed:"1.5倍速",holiday:0},
+  {deadline:"2026-05-24",label:"5/24（日）まで",goal:"5-5〜5-7 完了",targetH:18,speed:"1.5倍速",holiday:0},
+  {deadline:"2026-05-31",label:"5/31（日）まで",goal:"6-1〜6-4 完了",targetH:18,speed:"等速",holiday:0},
+  {deadline:"2026-06-07",label:"6/7（日）まで",goal:"6-5〜6-7 完了",targetH:18,speed:"等速",holiday:0},
+  {deadline:"2026-06-14",label:"6/14（日）まで",goal:"経済学・法務 弱点補強",targetH:10,speed:"問題演習のみ",holiday:0},
+  {deadline:"2026-06-21",label:"6/21（日）まで",goal:"1-1〜1-6 完了",targetH:18,speed:"等速",holiday:0},
+  {deadline:"2026-06-28",label:"6/28（日）まで",goal:"1-7〜1-12 完了",targetH:18,speed:"等速",holiday:0},
+  {deadline:"2026-07-05",label:"7/5（日）まで",goal:"3-1〜3-9 完了",targetH:18,speed:"等速",holiday:0},
+  {deadline:"2026-07-12",label:"7/12（日）まで",goal:"4-1〜4-8＋7-1〜7-3 完了",targetH:18,speed:"等速",holiday:0},
+  {deadline:"2026-07-19",label:"7/19（日）まで",goal:"7-4〜7-7＋全科目演習1周",targetH:20,speed:"問題演習のみ",holiday:1},
+  {deadline:"2026-07-26",label:"7/26（日）まで",goal:"年度別過去問 令和6・5年度",targetH:20,speed:"本番ペース",holiday:0},
+  {deadline:"2026-08-01",label:"8/1（土）試験直前",goal:"令和4年度過去問＋弱点最終補強",targetH:15,speed:"本番ペース",holiday:0},
+];
+
+const WHY_DEFAULTS=[
+  {icon:"💼",color:"#38BDF8",title:"提案力の補強",body:"財務リテラシーを体系的に身につけ、数字に裏打ちされた提案ができるコンサルタントになる。"},
+  {icon:"🏛️",color:"#C084FC",title:"士業コミュニティへの参画",body:"診断士の資格で士業ネットワークへ。税理士・弁護士・社労士との横連携が可能になる。"},
+  {icon:"🎯",color:"#FB923C",title:"「中小企業のプロ」ブランディング",body:"外部向けに「中小企業のことが最も詳しい人」として圧倒的なポジションを確立する。"},
+  {icon:"🦁",color:"#34D399",title:"誇り高き人生と独立",body:"中小企業診断士として独立し、ワイドウェーブとして中小企業の経営者に寄り添う存在になる。"},
+  {icon:"👨‍👩‍👧‍👦",color:"#F472B6",title:"子供たちへの背中",body:"小学生の二人に、輝いている親の姿を見せる。合格通知を一緒に見るその瞬間のために。"},
+  {icon:"📈",color:"#FBBF24",title:"収入の向上",body:"資格と実績が組み合わさることで提供価値が上がり、独立後の収入基盤として確実な武器になる。"},
+];
+
+const WHY_COLORS=["#38BDF8","#FB923C","#C084FC","#F472B6","#34D399","#FBBF24","#F87171","#A78BFA","#6EE7B7","#FCA5A5"];
+const PRAISES=["やった！その一歩が合格への道！🎉","いいね！積み上げてるね！✨","完璧！この調子！🔥","子供たちが誇りに思う！👨‍👩‍👧‍👦","着実に進んでる！💪","「中小企業のプロ」に近づいてる！🏆","コツコツが合格の秘訣！🌟","その努力、絶対に実る！⚡","ナイス！今日も前に進んだ！🚀","診断士まであと少し！🦁"];
+
+// ============================================================
+// State
+// ============================================================
+let stamps={},reviews={},whyCards=JSON.parse(JSON.stringify(WHY_DEFAULTS));
+let mapOpen={s1:true,s2:false,s3:false,s4:false,s5:false,s6:false,s7:false};
+let pendingFid=null, revSt=null, editWhyIdx=-2;
+
+try{stamps=JSON.parse(localStorage.getItem("sd5_s")||"{}");}catch{}
+try{reviews=JSON.parse(localStorage.getItem("sd5_r")||"{}");}catch{}
+try{const w=localStorage.getItem("sd5_w");if(w)whyCards=JSON.parse(w);}catch{}
+
+function save(){try{localStorage.setItem("sd5_s",JSON.stringify(stamps));}catch{}}
+function saveR(){try{localStorage.setItem("sd5_r",JSON.stringify(reviews));}catch{}}
+function saveW(){try{localStorage.setItem("sd5_w",JSON.stringify(whyCards));}catch{}}
+
+// ============================================================
+// Utils
+// ============================================================
+const OFFSETS=S.map((_,i)=>S.slice(0,i).reduce((a,s)=>a+s.units.reduce((b,u)=>b+u.fr.length,0),0));
+const TOTAL=S.reduce((a,s)=>a+s.units.reduce((b,u)=>b+u.fr.length,0),0);
+
+function fid(sid,uid,fi){return`${sid}|${uid}|${fi}`;}
+function todayISO(){return new Date().toISOString().slice(0,10);}
+function isoLbl(iso){if(!iso)return"";const[,m,d]=iso.split("-");return`${+m}/${+d}`;}
+function daysLeft(){return Math.max(0,Math.round((new Date("2026-08-01")-new Date())/86400000));}
+
+function calcShouldBe(){
+  const now=new Date();now.setHours(0,0,0,0);
+  const per=Math.ceil(TOTAL/WEEKS.length);
+  for(let i=0;i<WEEKS.length;i++){
+    const d=new Date(WEEKS[i].deadline);d.setHours(0,0,0,0);
+    if(now<=d){
+      const prev=i===0?0:Math.min(TOTAL,i*per);
+      const curr=Math.min(TOTAL,(i+1)*per);
+      const ws=i===0?new Date("2026-04-20"):new Date(new Date(WEEKS[i-1].deadline).getTime()+86400000);
+      ws.setHours(0,0,0,0);
+      const ratio=Math.min(1,Math.max(0,(now-ws)/86400000/Math.max(1,(d-ws)/86400000+1)));
+      return Math.round(prev+(curr-prev)*ratio);
+    }
+  }
+  return TOTAL;
+}
+
+function currentWeek(){
+  const now=new Date();now.setHours(0,0,0,0);
+  for(const w of WEEKS){const d=new Date(w.deadline);d.setHours(0,0,0,0);if(now<=d)return w;}
+  return WEEKS[WEEKS.length-1];
+}
+
+function thisSunday(){
+  const d=new Date(),dow=d.getDay();
+  if(dow===0)return d.toISOString().slice(0,10);
+  const s=new Date(d);s.setDate(d.getDate()+(7-dow));return s.toISOString().slice(0,10);
+}
+
+function doneCount(){return Object.values(stamps).filter(Boolean).length;}
+
+// ============================================================
+// Tab
+// ============================================================
+function sw(name){
+  document.querySelectorAll(".page").forEach(p=>p.classList.remove("on"));
+  document.querySelectorAll(".tab").forEach(t=>t.classList.remove("on"));
+  document.getElementById("p-"+name).classList.add("on");
+  const idx=["today","map","why"].indexOf(name);
+  document.querySelectorAll(".tab")[idx].classList.add("on");
+  if(name==="today")renderToday();
+  if(name==="map")renderMap();
+  if(name==="why")renderWhy();
+}
+
+// ============================================================
+// タイルHTML生成
+// ============================================================
+function tileHTML(s,u,fi,gi,shouldBe){
+  const fidStr=fid(s.id,u.id,fi);
+  const done=stamps[fidStr];
+  const sb=gi<shouldBe;
+  const isRev=u.fr[fi]==="復習";
+  const bg=done?(sb?"#34D399":"#FBBF24"):sb?"#F87171":isRev?"#221830":"#1C2130";
+  const col=done?"#08090F":sb?"#E2E8F0":isRev?"#5A3D80":"#3D4F6A";
+  const bdr=done?"none":sb?"none":isRev?"1px solid #3D2A5A":"1px solid #252D45";
+  const short=u.fr[fi].replace("問題集","問").replace("フォロー","フォ").replace("過去問","過去");
+  const label=done?`✓<br><span style="font-size:7px;opacity:.8">${isoLbl(done)}</span>`:short;
+  return `<button class="tile" style="background:${bg};color:${col};border:${bdr};box-shadow:${done?`0 1px 5px ${bg}66`:'none'}" onclick="openStampModal('${fidStr}','${u.id} ${u.fr[fi]}')">${label}</button>`;
+}
+
+function unitHTML(s,u,offset,shouldBe,showAll){
+  const uDone=u.fr.filter((_,fi)=>stamps[fid(s.id,u.id,fi)]).length;
+  const allDone=uDone===u.fr.length;
+  const inP=uDone>0&&!allDone;
+  let tiles="";
+  u.fr.forEach((_,fi)=>{tiles+=tileHTML(s,u,fi,offset+fi,shouldBe);});
+  return `<div class="unit-row">
+    <div class="unit-hd">
+      <span class="uname" style="color:${allDone?"#34D399":inP?s.color:"#7A8BA8"}">${allDone?"✓ ":inP?"▶ ":""}${u.id} ${u.name}</span>
+      <span class="ucnt">${uDone}/${u.fr.length}</span>
+    </div>
+    <div class="tiles">${tiles}</div>
+  </div>`;
+}
+
+// ============================================================
+// 今日タブ
+// ============================================================
+function renderToday(){
+  const shouldBe=calcShouldBe();
+  const dn=doneCount();
+  const gap=shouldBe-dn;
+  const gc=gap<=0?"#34D399":gap<=5?"#FBBF24":"#F87171";
+  const gt=gap<=0?"✅ 計画通り":gap<=5?`⚠️ ${gap}コマ遅れ`:`🚨 ${gap}コマ遅れ`;
+  const week=currentWeek();
+  const actualH=week.targetH-week.holiday*2;
+  const pct=Math.round(dn/TOTAL*100);
+  const sPct=Math.round(shouldBe/TOTAL*100);
+
+  // 振り返りバナー
+  const dow=new Date().getDay();
+  const sunKey=thisSunday();
+  const revToday=reviews[sunKey];
+  const RC={ok:"#34D399",behind:"#FBBF24",skip:"#F87171"};
+  const RL={ok:"✅ 順調",behind:"⚠️ 遅れ",skip:"😓 未実施"};
+  const latestKey=Object.keys(reviews).sort().reverse()[0];
+  const latestRev=latestKey?reviews[latestKey]:null;
+
+  let revBg,revBorder,revContent;
+  if(dow===0&&!revToday){
+    revBg="#0D2A1A";revBorder="#34D39944";
+    revContent=`<div style="font-size:10px;color:#34D399;font-weight:700;margin-bottom:2px">📋 今日は振り返りデー！</div><div style="font-size:12px;font-weight:700">週次振り返りを記録しよう → タップ</div>`;
+  }else if(dow===0&&revToday){
+    revBg="#0D1A0D";revBorder=RC[revToday.status]+"44";
+    revContent=`<div style="font-size:10px;color:${RC[revToday.status]};font-weight:700;margin-bottom:2px">📋 今週の振り返り済み</div><div style="font-size:12px;font-weight:700;color:${RC[revToday.status]}">${RL[revToday.status]}${revToday.memo?` — ${revToday.memo}`:""}</div>`;
+  }else{
+    revBg="#151929";revBorder="#252D45";
+    revContent=`<div style="font-size:10px;color:#60A5FA;font-weight:700;margin-bottom:2px">📋 次の振り返りまで${(7-dow)%7||7}日</div>${latestRev?`<div style="font-size:10px;color:#7A8BA8">直近：<span style="color:${RC[latestRev.status]}">${RL[latestRev.status]}</span>${latestRev.memo?` — ${latestRev.memo}`:""}</div>`:""}`;
+  }
+
+  // 現在の科目
+  const cur=S.find(s=>s.units.some(u=>u.fr.some((_,fi)=>!stamps[fid(s.id,u.id,fi)])))||S[S.length-1];
+  const curOff=OFFSETS[S.indexOf(cur)];
+  let curUnits="",gi=curOff;
+  cur.units.forEach(u=>{
+    const allDone=u.fr.every((_,fi)=>stamps[fid(cur.id,u.id,fi)]);
+    if(!allDone) curUnits+=unitHTML(cur,u,gi,shouldBe,false);
+    gi+=u.fr.length;
+  });
+
+  document.getElementById("p-today").innerHTML=`
+    <div class="rev-banner" style="background:${revBg};border:1px solid ${revBorder}" onclick="openRevModal()">${revContent}</div>
+
+    <div class="wcard">
+      <div style="font-size:11px;color:#60A5FA;font-weight:700;margin-bottom:2px">📅 ${week.label}</div>
+      <div style="font-size:14px;font-weight:800;margin-bottom:8px">${week.goal}</div>
+      <div style="display:flex;gap:5px;flex-wrap:wrap">
+        <span class="badge" style="background:#1E3A5F;color:#60A5FA">目標 ${week.targetH}h${week.holiday>0?` (祝日${week.holiday}日 実質${actualH}h+)`:""}</span>
+        <span class="badge" style="background:#1A2A1A;color:#34D399">▶ ${week.speed}</span>
+        <span class="badge" style="background:#221830;color:#A78BFA">🔁 復習は各単元の最後</span>
+        <span class="badge" style="background:${gc}22;color:${gc}">${gt}</span>
+      </div>
+    </div>
+
+    <div style="font-size:11px;color:#7A8BA8;font-weight:700;margin-bottom:6px">📊 計画 vs 実績</div>
+    <div class="vs-box">
+      <div style="display:flex;justify-content:space-between;margin-bottom:10px">
+        ${[[shouldBe,"#60A5FA","計画上"],[dn,gc,"実際"],[TOTAL,"#7A8BA8","総コマ"]].map(([v,c,l])=>`<div style="text-align:center"><div style="font-size:22px;font-weight:800;color:${c}">${v}</div><div style="font-size:9px;color:#7A8BA8;margin-top:1px">${l}</div></div>`).join("")}
+      </div>
+      ${[["計画ライン",sPct,"#60A5FA"],["実績",pct,gc]].map(([l,p,c])=>`<div style="margin-bottom:5px"><div style="font-size:9px;color:#7A8BA8;margin-bottom:2px">${l}</div><div class="bar-bg"><div class="bar-fill" style="width:${p}%;background:${c}"></div></div></div>`).join("")}
+      <div style="font-size:10px;color:#7A8BA8;text-align:right;margin-top:3px">${pct}% 完了 / 試験まで${daysLeft()}日</div>
+    </div>
+
+    <div style="font-size:11px;color:#7A8BA8;font-weight:700;margin-bottom:6px">📍 今取り組む科目</div>
+    <div class="tblock" style="border:1px solid ${cur.color}44">
+      <div style="font-size:10px;color:${cur.color};font-weight:700;margin-bottom:9px">${cur.name}　${cur.period}　▶ ${cur.speed}</div>
+      ${curUnits||`<div style="font-size:13px;color:#34D399;font-weight:700;text-align:center;padding:8px 0">🎉 この科目すべて完了！</div>`}
+    </div>`;
+}
+
+// ============================================================
+// 全体マップタブ
+// ============================================================
+function renderMap(){
+  const shouldBe=calcShouldBe();
+  let html="";
+  S.forEach((s,si)=>{
+    const frames=s.units.flatMap((u)=>u.fr.map((_,fi)=>fid(s.id,u.id,fi)));
+    const dn=frames.filter(id=>stamps[id]).length;
+    const p=Math.round(dn/frames.length*100);
+    const isOpen=mapOpen[s.id];
+    let unitsHTML="",gi=OFFSETS[si];
+    s.units.forEach(u=>{unitsHTML+=unitHTML(s,u,gi,shouldBe,true);gi+=u.fr.length;});
+    html+=`<div class="sblock" style="border:1px solid ${isOpen?s.color+"66":"#252D45"}">
+      <div class="shd" onclick="toggleMap('${s.id}')">
+        <div class="sbar" style="background:${s.color}"></div>
+        <div class="shd-inner">
+          <div class="shd-top">
+            <span style="font-size:13px;font-weight:700;color:${dn===frames.length?"#34D399":"#E2E8F0"}">${dn===frames.length?"✓ ":""}${s.name}</span>
+            <span style="font-size:10px;color:#7A8BA8">${s.period}</span>
+          </div>
+          <div class="bar-bg"><div class="bar-fill" style="width:${p}%;background:${s.color}"></div></div>
+          <div style="font-size:9px;color:#7A8BA8;margin-top:2px">${dn}/${frames.length}コマ　${p}%　▶ ${s.speed}</div>
+        </div>
+        <div style="font-size:14px;color:#7A8BA8;font-weight:700">${isOpen?"▲":"▼"}</div>
+      </div>
+      <div class="sbody${isOpen?" open":""}" id="sbody-${s.id}">${unitsHTML}</div>
+    </div>`;
+  });
+  document.getElementById("p-map").innerHTML=`<div style="font-size:11px;color:#7A8BA8;font-weight:700;margin-bottom:10px">全コマのタイルマップ　タップで記録</div>${html}`;
+}
+
+function toggleMap(sid){
+  mapOpen[sid]=!mapOpen[sid];
+  const body=document.getElementById("sbody-"+sid);
+  const hd=body.previousElementSibling;
+  const chev=hd.querySelector("div:last-child");
+  if(mapOpen[sid]){
+    body.classList.add("open");
+    body.parentElement.style.border=`1px solid ${S.find(s=>s.id===sid).color}66`;
+    chev.textContent="▲";
+  }else{
+    body.classList.remove("open");
+    body.parentElement.style.border="1px solid #252D45";
+    chev.textContent="▼";
+  }
+}
+
+// ============================================================
+// 志タブ
+// ============================================================
+function renderWhy(){
+  let cards=whyCards.map((c,i)=>`
+    <div class="why-card" style="border:1px solid ${c.color}33">
+      <div class="why-card-hd">
+        <span style="font-size:19px">${c.icon}</span>
+        <span style="font-size:13px;font-weight:800;color:${c.color};flex:1">${c.title}</span>
+        <button onclick="openWhyModal(${i})" style="background:none;border:none;color:#7A8BA8;cursor:pointer;padding:2px 4px;font-size:14px">✏️</button>
+        <button onclick="delWhy(${i})" style="background:none;border:none;color:#7A8BA8;cursor:pointer;padding:2px 4px;font-size:14px">🗑️</button>
+      </div>
+      <div style="font-size:12px;color:#CBD5E1;line-height:1.75">${c.body}</div>
+    </div>`).join("");
+
+  document.getElementById("p-why").innerHTML=`
+    <div class="why-hero">
+      <div style="font-size:9px;color:#A78BFA;letter-spacing:3px;margin-bottom:7px">WHY I STUDY</div>
+      <div style="font-size:18px;font-weight:800;line-height:1.6">「中小企業のことが<br>最も詳しい人」に<br>なるために。</div>
+      <div style="font-size:11px;color:#7A8BA8;margin-top:9px">試験まで残り <b style="color:#60A5FA">${daysLeft()}</b> 日</div>
+    </div>
+    <button class="why-add" onclick="openWhyModal(-1)"><span style="font-size:18px">＋</span> 志を追加する</button>
+    ${cards}
+    <div class="why-foot">さぼった日より、再開した日を数えよう。<br>完璧じゃなくていい。続けることが最強。</div>`;
+}
+
+// ============================================================
+// コマモーダル
+// ============================================================
+function openStampModal(fidStr,label){
+  pendingFid=fidStr;
+  const done=stamps[fidStr];
+  document.getElementById("stamp-title").textContent=label;
+  document.getElementById("stamp-sub").textContent=done?`記録済み：${isoLbl(done)}　変更・削除できます`:"実施日を選んでください";
+  document.getElementById("stamp-date").value=done||todayISO();
+  document.getElementById("stamp-del").style.display=done?"block":"none";
+  document.getElementById("stamp-overlay").classList.add("show");
+}
+function closeStampModal(){document.getElementById("stamp-overlay").classList.remove("show");pendingFid=null;}
+function confirmStamp(){
+  if(!pendingFid)return;
+  const d=document.getElementById("stamp-date").value;
+  if(!d)return;
+  const isNew=!stamps[pendingFid];
+  stamps[pendingFid]=d;save();
+  if(isNew)showPraise();
+  closeStampModal();
+  const cur=document.querySelector(".page.on").id.replace("p-","");
+  if(cur==="today")renderToday();
+  if(cur==="map")renderMap();
+}
+function removeStamp(){
+  delete stamps[pendingFid];save();
+  closeStampModal();
+  const cur=document.querySelector(".page.on").id.replace("p-","");
+  if(cur==="today")renderToday();
+  if(cur==="map")renderMap();
+}
+document.getElementById("stamp-overlay").addEventListener("click",function(e){if(e.target===this)closeStampModal();});
+
+// ============================================================
+// 振り返りモーダル
+// ============================================================
+function openRevModal(){
+  revSt=reviews[thisSunday()]?.status||null;
+  document.getElementById("rev-memo").value=reviews[thisSunday()]?.memo||"";
+  updateRevBtns();
+  document.getElementById("rev-overlay").classList.add("show");
+}
+function closeRevModal(){document.getElementById("rev-overlay").classList.remove("show");}
+function setRevSt(s){revSt=s;updateRevBtns();}
+function updateRevBtns(){
+  ["ok","behind","skip"].forEach(s=>{
+    const b=document.getElementById("rev-"+s);
+    b.style.opacity=revSt===s?"1":"0.4";
+    b.style.transform=revSt===s?"scale(1.05)":"scale(1)";
+  });
+}
+function confirmRev(){
+  reviews[thisSunday()]={status:revSt||"ok",memo:document.getElementById("rev-memo").value.trim()};
+  saveR();closeRevModal();renderToday();
+}
+document.getElementById("rev-overlay").addEventListener("click",function(e){if(e.target===this)closeRevModal();});
+
+// ============================================================
+// 志モーダル
+// ============================================================
+function openWhyModal(idx){
+  editWhyIdx=idx;
+  const c=idx>=0?whyCards[idx]:{icon:"✨",color:"#38BDF8",title:"",body:""};
+  document.getElementById("why-modal-ttl").textContent=idx>=0?"志を編集":"志を追加";
+  document.getElementById("why-icon").value=c.icon;
+  document.getElementById("why-title").value=c.title;
+  document.getElementById("why-body").value=c.body;
+  document.getElementById("why-del").style.display=idx>=0?"block":"none";
+  // カラーピッカー
+  document.getElementById("why-colors").innerHTML=WHY_COLORS.map(col=>
+    `<button class="cp-btn${col===c.color?" sel":""}" style="background:${col}" onclick="selWhyColor('${col}')"></button>`
+  ).join("");
+  document.getElementById("why-overlay").classList.add("show");
+}
+function closeWhyModal(){document.getElementById("why-overlay").classList.remove("show");}
+function selWhyColor(col){
+  document.querySelectorAll(".cp-btn").forEach(b=>{b.classList.remove("sel");if(b.style.background===col)b.classList.add("sel");});
+}
+function getWhyColor(){return document.querySelector(".cp-btn.sel")?.style.background||"#38BDF8";}
+function saveWhyCard(){
+  const title=document.getElementById("why-title").value.trim();
+  if(!title)return;
+  const card={icon:document.getElementById("why-icon").value||"✨",color:getWhyColor(),title,body:document.getElementById("why-body").value.trim()};
+  if(editWhyIdx>=0)whyCards[editWhyIdx]=card;
+  else whyCards.push(card);
+  saveW();closeWhyModal();renderWhy();
+}
+function delWhy(idx){const n=[...whyCards];n.splice(idx,1);whyCards=n;saveW();renderWhy();}
+function deleteWhyCard(){delWhy(editWhyIdx);closeWhyModal();}
+document.getElementById("why-overlay").addEventListener("click",function(e){if(e.target===this)closeWhyModal();});
+
+// ============================================================
+// 褒め
+// ============================================================
+let pt;
+function showPraise(){
+  const el=document.getElementById("praise");
+  el.textContent=PRAISES[Math.floor(Math.random()*PRAISES.length)];
+  el.style.display="block";clearTimeout(pt);
+  pt=setTimeout(()=>el.style.display="none",2800);
+}
+
+// ============================================================
+// 申込アラート
+// ============================================================
+function checkApply(){
+  const now=new Date(),s=new Date("2026-04-23"),e=new Date("2026-05-27");
+  if(now>=s&&now<=e){
+    const d=Math.max(0,Math.round((e-now)/86400000));
+    const el=document.getElementById("applyAlert");
+    const urg=d<=7;
+    el.style.display="flex";
+    el.style.background=urg?"#F871711A":"#FBBF241A";
+    el.style.border=`1px solid ${urg?"#F87171":"#FBBF24"}55`;
+    el.innerHTML=`<span>⚠️</span><div><b style="color:${urg?"#F87171":"#FBBF24"}">受験申込締切まで残り${d}日！</b><span style="color:#7A8BA8;margin-left:6px;font-size:10px">4/23〜5/27</span></div>`;
+  }
+}
+
+// ============================================================
+// Service Worker登録（PWA）
+// ============================================================
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>{
+    navigator.serviceWorker.register('sw.js').catch(()=>{});
+  });
+}
+
+// ============================================================
+// 初期化
+// ============================================================
+checkApply();
+renderToday();
+</script>
+</body>
+</html>
